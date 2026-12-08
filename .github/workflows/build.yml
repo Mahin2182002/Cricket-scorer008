@@ -30,7 +30,7 @@ jobs:
           cat > settings.gradle <<'EOT'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = 'CricketScorer'
+          rootProject.name = 'GameX'
           include ':app'
           EOT
           cat > build.gradle <<'EOT'
@@ -65,8 +65,8 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOT'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="Cricket Scorer" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+              <application android:label="GameX" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|keyboardHidden|keyboard">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -84,15 +84,18 @@ jobs:
           EOT
           cat > app/src/main/res/drawable/ic_launcher_fg_inset.xml <<'EOT'
           <?xml version="1.0" encoding="utf-8"?>
-          <inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_launcher_fg" android:inset="19%"/>
+          <inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_launcher_fg" android:inset="17%"/>
           EOT
           cat > app/src/main/java/com/mahin/cricketscorer/MainActivity.java <<'EOT'
           package com.mahin.cricketscorer;
           import android.app.Activity;
+          import android.os.Build;
           import android.os.Bundle;
           import android.print.PrintAttributes;
           import android.print.PrintDocumentAdapter;
           import android.print.PrintManager;
+          import android.view.View;
+          import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
@@ -107,8 +110,17 @@ jobs:
                       }});
                   }
               }
+              @Override public void onWindowFocusChanged(boolean f) {
+                  super.onWindowFocusChanged(f);
+                  if (f) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+              }
               @Override protected void onCreate(Bundle b) {
                   super.onCreate(b);
+                  if (Build.VERSION.SDK_INT >= 28) {
+                      WindowManager.LayoutParams lp = getWindow().getAttributes();
+                      lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                      getWindow().setAttributes(lp);
+                  }
                   w = new WebView(this);
                   WebSettings s = w.getSettings();
                   s.setJavaScriptEnabled(true);
@@ -124,14 +136,14 @@ jobs:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle assembleRelease --no-daemon
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/*.apk CricketScorer.apk
+        run: cp app/build/outputs/apk/release/*.apk GameX.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: CricketScorer-APK
-          path: CricketScorer.apk
+          name: GameX-APK
+          path: GameX.apk
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: Cricket Scorer v1.${{ github.run_number }}
-          files: CricketScorer.apk
+          name: GameX v1.${{ github.run_number }}
+          files: GameX.apk
