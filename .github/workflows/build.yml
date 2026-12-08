@@ -1,45 +1,35 @@
-
 name: Build APK
-
 on:
   push:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
-
-      - name: Generate Android project
+          gradle-version: 8.7
+      - name: Generate Android wrapper project
         run: |
           mkdir -p app/src/main/assets app/src/main/java/com/mahin/cricketscorer
+          mkdir -p app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-anydpi-v26 app/src/main/res/drawable-nodpi app/src/main/res/drawable
+          cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp icon.png app/src/main/res/drawable-nodpi/ic_launcher_fg.png
           cp index.html app/src/main/assets/index.html
-
           cat > settings.gradle <<'EOT'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
           rootProject.name = 'CricketScorer'
           include ':app'
           EOT
-
           cat > build.gradle <<'EOT'
           plugins { id 'com.android.application' version '8.5.0' apply false }
           EOT
-
           cat > app/build.gradle <<'EOT'
           plugins { id 'com.android.application' }
           android {
@@ -49,16 +39,15 @@ jobs:
                   applicationId 'com.mahin.cricketscorer'
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 3
+                  versionName '1.2'
               }
           }
           EOT
-
           cat > app/src/main/AndroidManifest.xml <<'EOT'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="Cricket Scorer" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <application android:label="Cricket Scorer" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
@@ -68,32 +57,53 @@ jobs:
               </application>
           </manifest>
           EOT
-
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOT'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/black"/>
+              <foreground android:drawable="@drawable/ic_launcher_fg_inset"/>
+          </adaptive-icon>
+          EOT
+          cat > app/src/main/res/drawable/ic_launcher_fg_inset.xml <<'EOT'
+          <?xml version="1.0" encoding="utf-8"?>
+          <inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_launcher_fg" android:inset="19%"/>
+          EOT
           cat > app/src/main/java/com/mahin/cricketscorer/MainActivity.java <<'EOT'
           package com.mahin.cricketscorer;
           import android.app.Activity;
           import android.os.Bundle;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           public class MainActivity extends Activity {
               WebView w;
+              public class Bridge {
+                  @JavascriptInterface public void printPage(final String name) {
+                      runOnUiThread(new Runnable() { public void run() {
+                          PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
+                          PrintDocumentAdapter a = w.createPrintDocumentAdapter(name);
+                          pm.print(name, a, new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+                      }});
+                  }
+              }
               @Override protected void onCreate(Bundle b) {
                   super.onCreate(b);
                   w = new WebView(this);
                   WebSettings s = w.getSettings();
                   s.setJavaScriptEnabled(true);
                   s.setDomStorageEnabled(true);
+                  w.addJavascriptInterface(new Bridge(), "Android");
                   setContentView(w);
                   w.loadUrl("file:///android_asset/index.html");
               }
           }
           EOT
-
-      - name: Build APK
+      - name: Build
         run: gradle assembleDebug --no-daemon
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: CricketScorer-APK
           path: app/build/outputs/apk/debug/*.apk
