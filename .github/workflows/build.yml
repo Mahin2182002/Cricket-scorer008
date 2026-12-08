@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,7 +17,11 @@ jobs:
         with:
           gradle-version: 8.7
       - name: Generate Android wrapper project
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
+          mkdir -p app
+          echo "$KEYSTORE_B64" | base64 -d > app/release.p12
           mkdir -p app/src/main/assets app/src/main/java/com/mahin/cricketscorer
           mkdir -p app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-anydpi-v26 app/src/main/res/drawable-nodpi app/src/main/res/drawable
           cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
@@ -39,9 +45,21 @@ jobs:
                   applicationId 'com.mahin.cricketscorer'
                   minSdk 24
                   targetSdk 34
-                  versionCode 3
-                  versionName '1.2'
+                  versionCode ${{ github.run_number }}
+                  versionName '1.${{ github.run_number }}'
               }
+              signingConfigs {
+                  release {
+                      storeFile file('release.p12')
+                      storePassword System.getenv('KS_PASS')
+                      keyAlias 'cricket'
+                      keyPassword System.getenv('KS_PASS')
+                  }
+              }
+              buildTypes {
+                  release { signingConfig signingConfigs.release }
+              }
+              lint { checkReleaseBuilds false }
           }
           EOT
           cat > app/src/main/AndroidManifest.xml <<'EOT'
@@ -102,8 +120,18 @@ jobs:
           }
           EOT
       - name: Build
-        run: gradle assembleDebug --no-daemon
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/*.apk CricketScorer.apk
       - uses: actions/upload-artifact@v4
         with:
           name: CricketScorer-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: CricketScorer.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Cricket Scorer v1.${{ github.run_number }}
+          files: CricketScorer.apk
