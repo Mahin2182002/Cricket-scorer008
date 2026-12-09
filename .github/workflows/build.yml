@@ -65,6 +65,7 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOT'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
               <application android:label="GameX" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|keyboardHidden|keyboard">
                       <intent-filter>
@@ -102,6 +103,14 @@ jobs:
           public class MainActivity extends Activity {
               WebView w;
               public class Bridge {
+                  @JavascriptInterface public void shareText(final String t) {
+                      runOnUiThread(new Runnable() { public void run() {
+                          android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                          i.setType("text/plain");
+                          i.putExtra(android.content.Intent.EXTRA_TEXT, t);
+                          startActivity(android.content.Intent.createChooser(i, "Share link"));
+                      }});
+                  }
                   @JavascriptInterface public void printPage(final String name) {
                       runOnUiThread(new Runnable() { public void run() {
                           PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
