@@ -80,7 +80,7 @@ jobs:
           cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOT'
           <?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@android:color/black"/>
+              <background android:drawable="#3A0010"/>
               <foreground android:drawable="@drawable/ic_launcher_fg_inset"/>
           </adaptive-icon>
           EOT
