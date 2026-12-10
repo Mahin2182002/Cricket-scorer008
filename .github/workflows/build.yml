@@ -27,6 +27,7 @@ jobs:
           cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cp icon.png app/src/main/res/drawable-nodpi/ic_launcher_fg.png
           cp index.html app/src/main/assets/index.html
+          sed -i "s/__BUILD__/${{ github.run_number }}/" app/src/main/assets/index.html
           cat > settings.gradle <<'EOT'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -103,6 +104,11 @@ jobs:
           public class MainActivity extends Activity {
               WebView w;
               public class Bridge {
+                  @JavascriptInterface public void openUrl(final String u) {
+                      runOnUiThread(new Runnable() { public void run() {
+                          startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)));
+                      }});
+                  }
                   @JavascriptInterface public void shareText(final String t) {
                       runOnUiThread(new Runnable() { public void run() {
                           android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
@@ -156,3 +162,4 @@ jobs:
           tag_name: v1.${{ github.run_number }}
           name: GameX v1.${{ github.run_number }}
           files: GameX.apk
+          
